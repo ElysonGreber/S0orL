@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S0L 0or1</title>
+    <script src="https://unpkg.com/@solana/web3.js@1.73.0/lib/index.iife.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo+Play:wght@200..1000&family=Google+Sans+Code:ital,wght@0,600;1,600&family=Moirai+One&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f0f2f5;
+            padding: 20px;
+            max-width: 480px;
+            margin: 30px auto;
+            box-shadow: 0 4px 10px rgb(0 0 0 / 0.1);
+            border-radius: 8px;
+        }
+        
+        a {
+            display: block;
+            text-align: center;
+            margin: 0px;
+            color: #6366f1;
+            font-weight: 600;
+        }
+        
+        h1 {
+            font-family: "Moirai One", system-ui;
+            font-weight: 600;
+            font-style: normal;
+            text-align: center;
+            font-size: 70px;
+            color: #0007ff;
+            margin: 0px;
+            text-shadow: 5px 0px 0px red, -5px 0px 0px #8d00d4;
+        }
+        
+        .main {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: stretch;
+            flex-direction: column;
+        }
+        
+        button {
+            margin: 17px 0px;
+            padding: 14px 28px;
+            font-size: 18px;
+            font-weight: 600;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.25s ease, box-shadow 0.25s ease;
+            user-select: none;
+        }
+        
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+            color: #666;
+        }
+        
+        #connectBtn {
+            background-color: #6366f1;
+            color: white;
+            width: 100%;
+        }
+        
+        #connectBtn:hover:not(:disabled) {
+            background-color: #4f46e5;
+            box-shadow: 0 0 8px #4f46e5aa;
+        }
+        
+        .choice-btn {
+            background-color: #10b981;
+            color: white;
+            width: 45%;
+        }
+        
+        .choice-btn:hover:not(:disabled) {
+            background-color: #059669;
+            box-shadow: 0 0 10px #059669aa;
+        }
+        
+        #wallet,
+        #solBalance {
+            display: block;
+            margin: 0px 0 10px 0;
+            font-weight: 400;
+            color: #111;
+            word-break: break-all;
+            text-align: center;
+        }
+        
+        #result,
+        #score,
+        #logs {
+            margin-top: 0px;
+            background: white;
+            border-radius: 8px;
+            padding: 10px 10px;
+            font-size: 16px;
+            box-shadow: 0 1px 4px rgb(0 0 0 / 0.1);
+            white-space: pre-wrap;
+            max-height: 180px;
+            overflow-y: auto;
+        }
+        
+        #logs {
+            font-weight: 400;
+            font-size: 12px;
+            color: #444;
+            max-height: 160px;
+            height: 160px;
+            margin-top: 0;
+        }
+        
+        #result {
+            font-weight: 700;
+            color: #2563eb;
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #score {
+            font-weight: 700;
+            color: #059669;
+            text-align: center;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="main">
+        <h1>S0or1</h1>
+        <a href="https://faucet.solana.com/" target="_blank">SOL Faucet</a>
+        <button id="connectBtn">Connect Phantom Wallet</button>
+        <div><span id="wallet">Not connected</span></div>
+        <div style=" border-bottom: 1px solid; width: 100%; margin: 0px;"><span id="solBalance">-</span></div>
+
+        <div>
+            <p style="text-align:center; font-weight:600; margin-bottom: 0;">Choose 0 or 1 and see if you win!</p>
+            <div style="display:flex; justify-content:space-between;">
+                <button id="choose0" class="choice-btn" disabled>0</button>
+                <button id="choose1" class="choice-btn" disabled>1</button>
+            </div>
+        </div>
+
+        <div id="result"></div>
+        <div id="score">Score: -</div>
+        <div style="font-size: 13px; margin: 10px;">
+            <strong>Transaction / Simulation Logs:</strong></div>
+        <div id="logs"></div>
+    </div>
+
+    <script>
+        (async() => {
+            const PROGRAM_ID = new solanaWeb3.PublicKey("5EA8v2aCJcWws4doZhcUAdopMPepkGeUaK9ozrPuD2hN");
+            const connection = new solanaWeb3.Connection(
+                "https://crimson-withered-aura.solana-devnet.quiknode.pro/d77410756a6a1e3b01afdb3a3d008812c6bba779/",
+                "confirmed"
+            );
+            const SEED_PREFIX = "score";
+
+            let wallet = null;
+            let publicKey = null;
+
+            const connectBtn = document.getElementById("connectBtn");
+            const walletSpan = document.getElementById("wallet");
+            const solBalanceSpan = document.getElementById("solBalance");
+            const choose0Btn = document.getElementById("choose0");
+            const choose1Btn = document.getElementById("choose1");
+            const resultDiv = document.getElementById("result");
+            const scoreDiv = document.getElementById("score");
+            const logsDiv = document.getElementById("logs");
+
+            connectBtn.onclick = async() => {
+                if (!window.solana || !window.solana.isPhantom) {
+                    alert("Please install the Phantom Wallet extension!");
+                    return;
+                }
+                try {
+                    connectBtn.disabled = true;
+                    connectBtn.textContent = "Connecting...";
+                    wallet = window.solana;
+                    const resp = await wallet.connect();
+                    publicKey = resp.publicKey;
+                    walletSpan.textContent = publicKey.toBase58();
+
+                    choose0Btn.disabled = false;
+                    choose1Btn.disabled = false;
+
+                    await updateSolBalance();
+                    await readScore();
+                    resultDiv.textContent = "";
+                    logsDiv.textContent = "Waiting";
+                    connectBtn.textContent = "Connected ✓";
+                    connectBtn.style.backgroundColor = "#059669";
+                    connectBtn.style.cursor = "default";
+                } catch (err) {
+                    alert("Connection failed: " + err.message);
+                    connectBtn.disabled = false;
+                    connectBtn.textContent = "Connect Phantom Wallet";
+                }
+            };
+
+            async function updateSolBalance() {
+                if (!publicKey) {
+                    solBalanceSpan.textContent = "-";
+                    return;
+                }
+                try {
+                    const balance = await connection.getBalance(publicKey);
+                    solBalanceSpan.textContent = (balance / 1e9).toFixed(4) + " SOL";
+                } catch {
+                    solBalanceSpan.textContent = "Error fetching balance";
+                }
+            }
+
+            async function getScorePDA() {
+                return await solanaWeb3.PublicKey.findProgramAddress(
+                    [new TextEncoder().encode(SEED_PREFIX), publicKey.toBuffer()],
+                    PROGRAM_ID
+                );
+            }
+
+            async function readScore() {
+                const [scorePDA] = await getScorePDA();
+                const accountInfo = await connection.getAccountInfo(scorePDA);
+                if (!accountInfo) {
+                    scoreDiv.textContent = "Score: account not created";
+                    return;
+                }
+                if (accountInfo.data.length < 8) {
+                    scoreDiv.textContent = "Score: invalid data";
+                    return;
+                }
+                const score = new DataView(accountInfo.data.buffer).getBigUint64(0, true);
+                scoreDiv.textContent = "Current Score: " + score.toString();
+            }
+
+            async function playGame(userChoice) {
+                try {
+                    choose0Btn.disabled = true;
+                    choose1Btn.disabled = true;
+                    resultDiv.textContent = "Sending transaction...";
+                    logsDiv.textContent = "";
+
+                    const [scorePDA] = await getScorePDA();
+
+                    const instruction = new solanaWeb3.TransactionInstruction({
+                        keys: [{
+                            pubkey: publicKey,
+                            isSigner: true,
+                            isWritable: true
+                        }, {
+                            pubkey: scorePDA,
+                            isSigner: false,
+                            isWritable: true
+                        }, {
+                            pubkey: solanaWeb3.SystemProgram.programId,
+                            isSigner: false,
+                            isWritable: false
+                        }, {
+                            pubkey: solanaWeb3.SYSVAR_RENT_PUBKEY,
+                            isSigner: false,
+                            isWritable: false
+                        }, {
+                            pubkey: solanaWeb3.SYSVAR_CLOCK_PUBKEY,
+                            isSigner: false,
+                            isWritable: false
+                        }, ],
+                        programId: PROGRAM_ID,
+                        data: new Uint8Array([userChoice]),
+                    });
+
+                    const transaction = new solanaWeb3.Transaction().add(instruction);
+                    transaction.feePayer = publicKey;
+
+                    const {
+                        blockhash,
+                        lastValidBlockHeight
+                    } = await connection.getLatestBlockhash("confirmed");
+                    transaction.recentBlockhash = blockhash;
+
+                    const signedTx = await wallet.signTransaction(transaction);
+                    const txid = await connection.sendRawTransaction(signedTx.serialize());
+
+                    await connection.confirmTransaction({
+                            signature: txid,
+                            blockhash,
+                            lastValidBlockHeight
+                        },
+                        "confirmed"
+                    );
+
+                    await updateSolBalance();
+
+                    const txDetails = await connection.getTransaction(txid, {
+                        commitment: "confirmed"
+                    });
+
+                    const logs = (txDetails && txDetails.meta && txDetails.meta.logMessages) || [];
+                    logsDiv.textContent = logs.join("\n");
+                    logsDiv.scrollTop = logsDiv.scrollHeight;
+
+                    const randomLog = logs.find((l) => l.includes("Random number generated:"));
+                    let randomNumberText = "Random number not found";
+                    if (randomLog) {
+                        const m = randomLog.match(/Random number generated: (\d)/);
+                        if (m) randomNumberText = "Random number generated by contract: " + m[1];
+                    }
+
+                    resultDiv.textContent = `You chose: ${userChoice}. ${randomNumberText}`;
+                    await readScore();
+                } catch (err) {
+                    resultDiv.textContent = "Error: " + err.message;
+                    logsDiv.textContent = err.stack || "";
+                } finally {
+                    choose0Btn.disabled = false;
+                    choose1Btn.disabled = false;
+                }
+            }
+
+            choose0Btn.onclick = () => playGame(0);
+            choose1Btn.onclick = () => playGame(1);
+        })();
+    </script>
+</body>
+
+</html>
